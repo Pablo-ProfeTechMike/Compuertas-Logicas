@@ -1,14 +1,14 @@
-# ⚡ LogiSimJS — Laboratorio Interactivo de Lógica Digital
+# Compuertas Logicas - Plataforma Educativa de Lógica Digital
 
 Plataforma web educativa construida con **HTML5, CSS3 y JavaScript puro (Vanilla JS)** para evaluar expresiones booleanas, generar tablas de verdad paso a paso, simular circuitos lógicos en tiempo real y practicar con ejercicios interactivos.
 
 ## 🖼️ Vista previa
 
-![Interfaz de LogiSimJS](screenshot.png)
+![Interfaz de LogiSimJS](COMPUERTASLOGICAS.png)
 
 > *Nota: Guarda tu captura de pantalla como `screenshot.png` en la raíz del repositorio (o cambia la ruta por la ubicación de tu imagen).*
 
-## ✨ Características principales
+## Características principales
 
 1. **Evaluador de Expresiones Booleanas (AST)**
    - Soporta operadores en texto (`AND`, `OR`, `NOT`, `NAND`, `NOR`, `XOR`, `XNOR`) y símbolos (`·`, `*`, `+`, `'`, `!`, `^`, `~`), además de multiplicación implícita (`AB`) y barras superiores de negación.
@@ -36,8 +36,8 @@ No requiere instalación ni dependencias de compilación:
 2. Abre `index.html` directamente en tu navegador web favorito.
 
 ```bash
-git clone https://github.com/tu-usuario/logisimjs.git
-cd logisimjs
+git clone  https://github.com/Pablo-ProfeTechMike/Compuertas-Logicas.git
+cd Compuertas Logicas Digital
 ```
 
 ## 🛠️ Tecnologías
