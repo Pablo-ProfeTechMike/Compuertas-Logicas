@@ -1,0 +1,1377 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Compuertas Logicas - Plataforma Educativa de Lógica Digital</title>
+   <link rel="icon" href="puerta-logica-o.png" type="image/x-icon">
+  <!-- Tailwind CSS para estilos modernos y responsivos -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Fuente Inter y JetBrains Mono para expresiones lógicas -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            slate: {
+              850: '#151e32',
+              925: '#0b1120',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Estilos personalizados para el lienzo del circuito y barras de desplazamiento */
+    .circuit-grid {
+      background-size: 20px 20px;
+      background-image: 
+        linear-gradient(to right, rgba(148, 163, 184, 0.12) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.12) 1px, transparent 1px);
+    }
+    .dark .circuit-grid {
+      background-image: 
+        linear-gradient(to right, rgba(51, 65, 85, 0.35) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(51, 65, 85, 0.35) 1px, transparent 1px);
+    }
+    
+    /* Animación suave para cables activos */
+    .wire-active {
+      stroke: #10b981;
+      filter: drop-shadow(0 0 4px rgba(16, 185, 129, 0.6));
+      transition: stroke 0.25s ease;
+    }
+    .wire-inactive {
+      stroke: #64748b;
+      transition: stroke 0.25s ease;
+    }
+    .dark .wire-inactive {
+      stroke: #475569;
+    }
+
+    /* LED Virtual */
+    .led-on {
+      fill: #10b981;
+      filter: drop-shadow(0 0 12px #10b981);
+    }
+    .led-off {
+      fill: #ef4444;
+      opacity: 0.45;
+    }
+
+    /* Barra superior de negación booleana (Overline / Vinculum) */
+    .bool-bar {
+      display: inline-block;
+      border-top: 1.8px solid currentColor;
+      padding-top: 1px;
+      margin-top: 2px;
+      line-height: 1.15;
+    }
+    .bool-bar .bool-bar {
+      margin-top: 3px;
+      padding-top: 1.5px;
+    }
+
+    /* Scrollbar limpio */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.4);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 0.7);
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 dark:bg-slate-925 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200">
+
+  <!-- =====================================================================
+       BARRA DE NAVEGACIÓN SUPERIOR
+       ===================================================================== -->
+  <header class="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-[1600px] mx-auto px-4 h-16 flex items-center justify-between gap-4">
+      <!-- Logo y Título -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-white flex items-center justify-center text-blue-600 shadow-md">
+          <IMG SRC="puerta-logica.png" ALIGN="left">
+        </div>
+        <div>
+          <h1 class="font-bold text-lg tracking-tight leading-none">Compuertas<span class="text-blue-600 dark:text-blue-400"> Logicas</span></h1>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Laboratorio Interactivo de Lógica Digital</p>
+        </div>
+      </div>
+
+      <!-- Selector de Modo (Laboratorio vs Práctica) -->
+      <nav class="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
+        <button id="tab-lab" onclick="switchMode('lab')" class="px-4 py-1.5 rounded-lg text-sm font-semibold transition-all bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-sm">
+          Laboratorio y Circuito
+        </button>
+        <button id="tab-quiz" onclick="switchMode('quiz')" class="px-4 py-1.5 rounded-lg text-sm font-semibold transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
+          Ejercicios de Práctica
+        </button>
+      </nav>
+
+      <!-- Botones de Utilidad (Ayuda y Tema) -->
+      <div class="flex items-center gap-2">
+        <button onclick="toggleHelpModal()" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-colors" title="Guía de Sintaxis y Operadores">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          </svg>
+        </button>
+        <button onclick="toggleTheme()" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-colors" title="Alternar Modo Claro / Oscuro">
+          <svg id="icon-sun" class="w-5 h-5 hidden dark:block text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+          </svg>
+          <svg id="icon-moon" class="w-5 h-5 block dark:hidden text-slate-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- =====================================================================
+       CONTENEDOR PRINCIPAL (VISTA LABORATORIO)
+       ===================================================================== -->
+  <main id="view-lab" class="flex-1 max-w-[1600px] w-full mx-auto p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+    
+    <!-- PANEL IZQUIERDO: EVALUADOR DE EXPRESIONES Y CONTROLES (4 columnas en lg) -->
+    <section class="lg:col-span-4 xl:col-span-3 flex flex-col gap-4">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm flex flex-col gap-4">
+        <div class="flex items-center justify-between">
+          <h2 class="font-bold text-base flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span>
+            1. Expresión Booleana
+          </h2>
+          <select id="preset-select" onchange="loadPreset(this.value)" class="text-xs bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 text-slate-600 dark:text-slate-300 focus:outline-none">
+            <option value="">Ejemplos...</option>
+            <option value="(A AND B) OR NOT C">Clásico: (A AND B) OR NOT C</option>
+            <option value="(A XOR B) AND (C OR D)">4 Variables: (A XOR B) AND (C OR D)</option>
+            <option value="NOT (A AND B) XOR (B NOR C)">Compuertas Universales</option>
+            <option value="A · B + A' · C">Notación Algebraica: A·B + A'·C</option>
+            <option value="(A XNOR B) NAND C">XNOR y NAND</option>
+          </select>
+        </div>
+
+        <!-- Campo de texto principal -->
+        <div class="relative">
+          <input 
+            type="text" 
+            id="expression-input" 
+            value="(A AND B) OR NOT C"
+            placeholder="Ej. (A AND B) OR NOT C"
+            class="w-full font-mono text-sm sm:text-base bg-slate-50 dark:bg-slate-950 border-2 border-slate-200 dark:border-slate-700 focus:border-blue-500 dark:focus:border-blue-500 rounded-xl px-3.5 py-3 pr-10 outline-none transition-colors"
+            autocomplete="off"
+            spellcheck="false"
+          >
+          <button onclick="clearExpression()" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1" title="Limpiar expresión">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <!-- Vista Previa Algebraica con Barras Superiores (Overline) -->
+        <div class="px-3.5 py-2.5 rounded-xl bg-slate-100/80 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/80 flex items-center justify-between gap-2 overflow-x-auto">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 shrink-0">Notación:</span>
+          <div id="algebraic-preview" class="font-mono text-sm sm:text-base font-bold text-slate-800 dark:text-slate-100 tracking-wide whitespace-nowrap">
+            A · B + <span class="bool-bar">C</span>
+          </div>
+        </div>
+
+        <!-- Teclado Rápido de Variables y Operadores -->
+        <div class="space-y-2.5">
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Variables y Agrupación</p>
+          <div class="grid grid-cols-6 gap-1.5">
+            <button onclick="insertToken('A')" class="keypad-btn bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800/60 font-bold">A</button>
+            <button onclick="insertToken('B')" class="keypad-btn bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800/60 font-bold">B</button>
+            <button onclick="insertToken('C')" class="keypad-btn bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800/60 font-bold">C</button>
+            <button onclick="insertToken('D')" class="keypad-btn bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800/60 font-bold">D</button>
+            <button onclick="insertToken('(')" class="keypad-btn bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 font-mono">(</button>
+            <button onclick="insertToken(')')" class="keypad-btn bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 font-mono">)</button>
+          </div>
+
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-400 pt-1">Operadores Lógicos</p>
+          <div class="grid grid-cols-4 gap-1.5">
+            <button onclick="insertToken(' AND ')" class="keypad-btn bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800/50 text-xs font-semibold">AND</button>
+            <button onclick="insertToken(' OR ')" class="keypad-btn bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800/50 text-xs font-semibold">OR</button>
+            <button onclick="insertToken('NOT ')" class="keypad-btn bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/50 text-xs font-semibold">NOT</button>
+            <button onclick="insertToken(' XOR ')" class="keypad-btn bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800/50 text-xs font-semibold">XOR</button>
+            <button onclick="insertToken(' NAND ')" class="keypad-btn bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs font-semibold">NAND</button>
+            <button onclick="insertToken(' NOR ')" class="keypad-btn bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs font-semibold">NOR</button>
+            <button onclick="insertToken(' XNOR ')" class="keypad-btn bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs font-semibold">XNOR</button>
+            <button onclick="applyOverlineToSelection()" class="keypad-btn bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/60 text-xs font-mono font-bold" title="Aplicar barra de negación superior (ej. A̅ o (A*B)̅)">
+              <span class="bool-bar">A·B</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Botón de acción principal -->
+        <button onclick="evaluateUserExpression()" class="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-semibold rounded-xl shadow-md shadow-blue-600/20 transition-all flex items-center justify-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+          Analizar y Simular
+        </button>
+
+        <!-- Panel de Diagnóstico / Errores de Sintaxis -->
+        <div id="syntax-status" class="rounded-xl p-3 text-xs border transition-all bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-300">
+          <div class="flex items-start gap-2">
+            <span class="text-base leading-none">✅</span>
+            <div>
+              <p class="font-semibold">Sintaxis válida</p>
+              <p class="opacity-80 mt-0.5">Variables detectadas: <span id="detected-vars-badge" class="font-mono font-bold">A, B, C</span></p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tarjeta de Controles Rápidos de Entradas en Vivo -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="font-bold text-sm text-slate-700 dark:text-slate-200">Interruptores de Entrada</h3>
+          <button onclick="resetCircuitInputs()" class="text-xs text-blue-600 dark:text-blue-400 hover:underline">Reiniciar a 0</button>
+        </div>
+        <div id="input-switches-container" class="grid grid-cols-2 gap-2">
+          <!-- Se llena dinámicamente con botones para A, B, C, D -->
+        </div>
+        <p class="text-[11px] text-slate-400 mt-3">💡 También puedes hacer clic directamente sobre los interruptores A, B, C... dentro del diagrama.</p>
+      </div>
+    </section>
+
+    <!-- PANEL CENTRAL: VISUALIZADOR GRÁFICO DEL CIRCUITO SVG (8 columnas en lg, 5 en xl) -->
+    <section class="lg:col-span-8 xl:col-span-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col overflow-hidden min-h-[440px]">
+      <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/50 dark:bg-slate-900">
+        <div>
+          <h2 class="font-bold text-base flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+            2. Diagrama del Circuito Lógico
+          </h2>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-medium">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span> 1 (Alto)
+          </span>
+          <span class="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-md bg-slate-500/10 text-slate-600 dark:text-slate-400 font-medium">
+            <span class="w-2 h-2 rounded-full bg-slate-500"></span> 0 (Bajo)
+          </span>
+        </div>
+      </div>
+
+      <!-- Contenedor SVG Responsivo con cuadrícula de ingeniería -->
+      <div class="relative flex-1 circuit-grid flex items-center justify-center overflow-auto p-2 select-none" id="circuit-wrapper">
+        <svg id="circuit-svg" class="w-full h-full min-h-[380px]" viewBox="0 0 700 420" preserveAspectRatio="xMidYMid meet">
+          <!-- El árbol de compuertas lógicas se dibuja aquí mediante JavaScript -->
+        </svg>
+      </div>
+
+      <!-- Barra inferior informativa del circuito -->
+      <div class="px-5 py-2.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+        <span>Haz clic en las etiquetas <strong>A, B, C, D</strong> para alternar señales.</span>
+        <span id="circuit-output-readout" class="font-mono font-bold text-sm text-slate-700 dark:text-slate-200">Salida = 1</span>
+      </div>
+    </section>
+
+    <!-- PANEL DERECHO: GENERADOR AUTOMÁTICO DE TABLA DE VERDAD (12 columnas en lg, 4 en xl) -->
+    <section class="lg:col-span-12 xl:col-span-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+        <div>
+          <h2 class="font-bold text-base flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-purple-500"></span>
+            3. Tabla de Verdad Paso a Paso
+          </h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5" id="truth-table-meta">3 variables • 8 combinaciones (2³)</p>
+        </div>
+        <button onclick="copyTruthTableCSV()" class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 font-medium transition-colors flex items-center gap-1" title="Copiar tabla en formato CSV">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+          Copiar
+        </button>
+      </div>
+
+      <!-- Contenedor con scroll para la tabla -->
+      <div class="flex-1 overflow-auto max-h-[540px]">
+        <table class="w-full text-center border-collapse text-xs sm:text-sm font-mono" id="truth-table">
+          <!-- Cabecera y filas generadas dinámicamente -->
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- =====================================================================
+       VISTA DE EJERCICIOS DE PRÁCTICA (QUIZ INTERACTIVO)
+       ===================================================================== -->
+  <main id="view-quiz" class="hidden flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 flex-col gap-6">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-200 dark:border-slate-800">
+        <div>
+          <span class="inline-block px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 mb-2">Modo Entrenamiento</span>
+          <h2 class="text-xl sm:text-2xl font-bold">Desafío de Tablas de Verdad</h2>
+          <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Evalúa la expresión booleana para cada combinación binaria y completa la columna de salida.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <select id="quiz-difficulty" class="bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-sm font-medium outline-none">
+            <option value="2">Nivel Básico (2 Variables)</option>
+            <option value="3" selected>Nivel Intermedio (3 Variables)</option>
+          </select>
+          <button onclick="generateQuizExercise()" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl shadow-md shadow-indigo-600/20 transition-all flex items-center gap-2 text-sm">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            Generar Ejercicio Aleatorio
+          </button>
+        </div>
+      </div>
+
+      <!-- Expresión del Reto Actual -->
+      <div class="my-6 p-5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div>
+          <p class="text-xs uppercase tracking-wider font-semibold text-slate-400">Expresión a Resolver:</p>
+          <p id="quiz-expression-display" class="font-mono text-xl sm:text-2xl font-bold text-blue-600 dark:text-blue-400 mt-1">(A OR NOT B) AND C</p>
+          <p id="quiz-algebraic-display" class="font-mono text-sm text-slate-500 dark:text-slate-400 mt-1.5"></p>
+        </div>
+        <button onclick="loadQuizIntoLab()" class="text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors flex items-center gap-1.5">
+          🔍 Ver circuito en Laboratorio
+        </button>
+      </div>
+
+      <!-- Tabla Interactiva del Quiz -->
+      <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+        <table class="w-full text-center font-mono text-sm" id="quiz-table">
+          <!-- Generado por JS -->
+        </table>
+      </div>
+
+      <!-- Controles de Verificación y Resultados -->
+      <div class="mt-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div class="flex items-center gap-3 w-full sm:w-auto">
+          <button onclick="verifyQuizAnswers()" class="w-full sm:w-auto px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-md shadow-emerald-600/20 transition-all flex items-center justify-center gap-2">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            Verificar Respuestas
+          </button>
+          <button onclick="fillAllQuizInputs(0)" class="px-3 py-3 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300">
+            Todo 0
+          </button>
+        </div>
+
+        <div id="quiz-score-banner" class="hidden w-full sm:w-auto px-4 py-2.5 rounded-xl font-semibold text-sm"></div>
+      </div>
+
+      <!-- Explicación Detallada Paso a Paso (se muestra tras verificar) -->
+      <div id="quiz-explanation-box" class="hidden mt-6 p-5 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/60 text-sm space-y-2">
+        <h4 class="font-bold text-blue-800 dark:text-blue-300 flex items-center gap-2">
+          <span>📘</span> Explicación de la Solución
+        </h4>
+        <div id="quiz-explanation-content" class="text-slate-700 dark:text-slate-300 space-y-1.5 leading-relaxed"></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- =====================================================================
+       MODAL DE AYUDA Y REFERENCIA DE OPERADORES
+       ===================================================================== -->
+  <div id="help-modal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+        <h3 class="font-bold text-lg">Guía de Sintaxis Booleana</h3>
+        <button onclick="toggleHelpModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-white">✕</button>
+      </div>
+      <div class="py-4 space-y-3 text-sm text-slate-600 dark:text-slate-300">
+        <p>Puedes escribir expresiones usando palabras clave en inglés o símbolos matemáticos estándar:</p>
+        <div class="grid grid-cols-2 gap-2 font-mono text-xs">
+          <div class="p-2 rounded-lg bg-slate-100 dark:bg-slate-800"><strong>NOT / Raya:</strong> NOT A, !A, A', <span class="bool-bar">A*B</span></div>
+          <div class="p-2 rounded-lg bg-slate-100 dark:bg-slate-800"><strong>AND:</strong> A AND B, A · B, A * B, A & B</div>
+          <div class="p-2 rounded-lg bg-slate-100 dark:bg-slate-800"><strong>OR:</strong> A OR B, A + B, A | B</div>
+          <div class="p-2 rounded-lg bg-slate-100 dark:bg-slate-800"><strong>XOR:</strong> A XOR B, A ^ B, A ⊕ B</div>
+          <div class="p-2 rounded-lg bg-slate-100 dark:bg-slate-800"><strong>NAND:</strong> A NAND B</div>
+          <div class="p-2 rounded-lg bg-slate-100 dark:bg-slate-800"><strong>NOR / XNOR:</strong> A NOR B, A XNOR B</div>
+        </div>
+        <p class="text-xs text-slate-500 pt-2"><strong>Precedencia de operadores:</strong> Paréntesis <code>()</code> → <code>NOT / Raya superior</code> → <code>AND / NAND</code> → <code>XOR / XNOR</code> → <code>OR / NOR</code>. Soporta de 1 a 4 variables (A, B, C, D).</p>
+      </div>
+      <div class="pt-3 border-t border-slate-200 dark:border-slate-800 flex justify-end">
+        <button onclick="toggleHelpModal()" class="px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-semibold">Entendido</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notificación Toast flotante -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 bg-slate-900 dark:bg-white text-white dark:text-slate-900 px-4 py-2.5 rounded-xl shadow-lg text-sm font-medium pointer-events-none">
+    Mensaje
+  </div>
+
+  <!-- =====================================================================
+       JAVASCRIPT PURO: MOTOR DE PARSEO AST, SIMULACIÓN, SVG Y QUIZ
+       ===================================================================== -->
+  <script>
+    // Aplicar estilo uniforme a botones del teclado rápido
+    document.querySelectorAll('.keypad-btn').forEach(btn => {
+      btn.classList.add('py-2', 'px-1.5', 'rounded-lg', 'border', 'transition-all', 'active:scale-95', 'hover:brightness-95', 'dark:hover:brightness-110');
+    });
+
+    // =========================================================================
+    // 1. ESTADO GLOBAL DE LA APLICACIÓN
+    // =========================================================================
+    const state = {
+      expression: '(A AND B) OR NOT C',
+      ast: null,                  // Árbol de Sintaxis Abstracta (AST) actual
+      variables: ['A', 'B', 'C'], // Variables detectadas ordenadas
+      subExpressions: [],         // Nodos intermedios para columnas paso a paso
+      liveInputs: { A: 0, B: 0, C: 0, D: 0 }, // Estado interactivo del circuito
+      quiz: {
+        expression: '',
+        ast: null,
+        variables: [],
+        rows: [],
+        userAnswers: []
+      }
+    };
+
+    // =========================================================================
+    // 2. ANALIZADOR LÉXICO Y SINTÁCTICO (TOKENIZER + PARSER AST)
+    // =========================================================================
+    const PRECEDENCE = {
+      'OR': 1,
+      'NOR': 1,
+      'XOR': 2,
+      'XNOR': 2,
+      'AND': 3,
+      'NAND': 3,
+      'NOT': 4
+    };
+
+    /**
+     * Convierte la cadena de texto ingresada por el usuario en una lista de tokens limpios.
+     * Soporta palabras clave (AND, OR, NOT...) y símbolos (·, +, ', !, ^, ~, &).
+     */
+    function tokenize(input) {
+      if (!input || !input.trim()) {
+        throw new Error('La expresión está vacía. Escribe una fórmula lógica como A AND B.');
+      }
+
+      const tokens = [];
+      let i = 0;
+      const str = input.toUpperCase();
+
+      while (i < str.length) {
+        const ch = str[i];
+
+        // Ignorar espacios en blanco
+        if (/\s/.test(ch)) {
+          i++;
+          continue;
+        }
+
+        // Paréntesis
+        if (ch === '(' || ch === ')') {
+          tokens.push({ type: ch, value: ch });
+          i++;
+          continue;
+        }
+
+        // Operadores simbólicos de un carácter
+        if (ch === '·' || ch === '*' || ch === '&' || ch === '∧') {
+          tokens.push({ type: 'OP', value: 'AND' });
+          i++;
+          continue;
+        }
+        if (ch === '+' || ch === '|' || ch === '∨') {
+          tokens.push({ type: 'OP', value: 'OR' });
+          i++;
+          continue;
+        }
+        if (ch === '^' || ch === '⊕') {
+          tokens.push({ type: 'OP', value: 'XOR' });
+          i++;
+          continue;
+        }
+        if (ch === '!' || ch === '~' || ch === '¬') {
+          tokens.push({ type: 'NOT', value: 'NOT' });
+          i++;
+          continue;
+        }
+        // Negación postfija (ej. A', (A+B)', A̅, ‾)
+        if (ch === '\'' || ch === '’' || ch === '\u0304' || ch === '\u0305' || ch === '‾' || ch === '¯') {
+          tokens.push({ type: 'POST_NOT', value: 'NOT' });
+          i++;
+          continue;
+        }
+
+        // Identificadores: Variables (A-D) o Palabras Clave (AND, OR, NOT, NAND, NOR, XOR, XNOR)
+        if (/[A-Z]/.test(ch)) {
+          let word = '';
+          while (i < str.length && /[A-Z]/.test(str[i])) {
+            word += str[i];
+            i++;
+          }
+
+          if (['AND', 'OR', 'NAND', 'NOR', 'XOR', 'XNOR'].includes(word)) {
+            tokens.push({ type: 'OP', value: word });
+          } else if (word === 'NOT') {
+            tokens.push({ type: 'NOT', value: 'NOT' });
+          } else if (word.length === 1 && ['A', 'B', 'C', 'D'].includes(word)) {
+            tokens.push({ type: 'VAR', value: word });
+          } else if (/^[A-D]+$/.test(word)) {
+            // Multiplicación implícita tipo AB -> A AND B (respetando barra combinada si sigue)
+            for (let k = 0; k < word.length; k++) {
+              if (k > 0) tokens.push({ type: 'OP', value: 'AND' });
+              tokens.push({ type: 'VAR', value: word[k] });
+            }
+          } else {
+            throw new Error(`Símbolo o variable no reconocida: "${word}". Usa variables A, B, C, D y operadores válidos.`);
+          }
+          continue;
+        }
+
+        throw new Error(`Carácter inesperado "${ch}" en la posición ${i + 1}.`);
+      }
+
+      // Insertar AND implícito entre: ) ( , VAR ( , ) VAR , POST_NOT VAR , POST_NOT (
+      const normalized = [];
+      for (let j = 0; j < tokens.length; j++) {
+        const curr = tokens[j];
+        normalized.push(curr);
+        if (j < tokens.length - 1) {
+          const next = tokens[j + 1];
+          const currEndsOperand = curr.type === 'VAR' || curr.type === ')' || curr.type === 'POST_NOT';
+          const nextStartsOperand = next.type === 'VAR' || next.type === '(' || next.type === 'NOT';
+          if (currEndsOperand && nextStartsOperand) {
+            normalized.push({ type: 'OP', value: 'AND' });
+          }
+        }
+      }
+
+      return normalized;
+    }
+
+    /**
+     * Construye un Árbol de Sintaxis Abstracta (AST) usando el algoritmo Shunting-Yard.
+     * Valida paréntesis desbalanceados y operandos faltantes.
+     */
+    function parseExpressionToAST(expressionStr) {
+      const tokens = tokenize(expressionStr);
+      const outputQueue = [];
+      const opStack = [];
+      const varsSet = new Set();
+
+      for (let i = 0; i < tokens.length; i++) {
+        const token = tokens[i];
+
+        if (token.type === 'VAR') {
+          varsSet.add(token.value);
+          outputQueue.push({ type: 'VAR', name: token.value, label: token.value });
+        } 
+        else if (token.type === 'NOT') {
+          opStack.push(token);
+        } 
+        else if (token.type === 'POST_NOT') {
+          if (outputQueue.length === 0) {
+            throw new Error("El operador de negación (') debe ir después de una variable o paréntesis.");
+          }
+          const operand = outputQueue.pop();
+          outputQueue.push({
+            type: 'GATE',
+            op: 'NOT',
+            left: operand,
+            label: formatNodeLabel('NOT', operand, null)
+          });
+        } 
+        else if (token.type === 'OP') {
+          while (
+            opStack.length > 0 &&
+            opStack[opStack.length - 1].type !== '(' &&
+            PRECEDENCE[opStack[opStack.length - 1].value] >= PRECEDENCE[token.value]
+          ) {
+            applyOperatorToQueue(opStack.pop(), outputQueue);
+          }
+          opStack.push(token);
+        } 
+        else if (token.type === '(') {
+          opStack.push(token);
+        } 
+        else if (token.type === ')') {
+          let foundLeftParen = false;
+          while (opStack.length > 0) {
+            const top = opStack.pop();
+            if (top.type === '(') {
+              foundLeftParen = true;
+              break;
+            }
+            applyOperatorToQueue(top, outputQueue);
+          }
+          if (!foundLeftParen) {
+            throw new Error('Hay un paréntesis de cierre ")" sin su correspondiente apertura "(".');
+          }
+        }
+      }
+
+      while (opStack.length > 0) {
+        const top = opStack.pop();
+        if (top.type === '(') {
+          throw new Error('Falta cerrar un paréntesis "(" en la expresión.');
+        }
+        applyOperatorToQueue(top, outputQueue);
+      }
+
+      if (outputQueue.length !== 1) {
+        throw new Error('Expresión incompleta o mal formada. Verifica que cada operador tenga sus operandos.');
+      }
+
+      const variables = Array.from(varsSet).sort();
+      if (variables.length === 0) {
+        throw new Error('Debes incluir al menos una variable lógica (A, B, C o D).');
+      }
+
+      const ast = outputQueue[0];
+      const subExpressions = collectSubExpressions(ast);
+
+      return { ast, variables, subExpressions };
+    }
+
+    function applyOperatorToQueue(opToken, outputQueue) {
+      if (opToken.value === 'NOT') {
+        if (outputQueue.length < 1) {
+          throw new Error('El operador NOT requiere una expresión a su derecha.');
+        }
+        const operand = outputQueue.pop();
+        outputQueue.push({
+          type: 'GATE',
+          op: 'NOT',
+          left: operand,
+          label: formatNodeLabel('NOT', operand, null)
+        });
+      } else {
+        if (outputQueue.length < 2) {
+          throw new Error(`El operador ${opToken.value} requiere dos operandos (izquierdo y derecho).`);
+        }
+        const right = outputQueue.pop();
+        const left = outputQueue.pop();
+        outputQueue.push({
+          type: 'GATE',
+          op: opToken.value,
+          left,
+          right,
+          label: formatNodeLabel(opToken.value, left, right)
+        });
+      }
+    }
+
+    function formatNodeLabel(op, left, right) {
+      if (op === 'NOT') {
+        return left.type === 'VAR' ? `NOT ${left.label}` : `NOT (${left.label})`;
+      }
+      const lStr = left.type === 'GATE' && left.op !== 'NOT' ? `(${left.label})` : left.label;
+      const rStr = right.type === 'GATE' && right.op !== 'NOT' ? `(${right.label})` : right.label;
+      return `${lStr} ${op} ${rStr}`;
+    }
+
+    /**
+     * Renderiza un nodo del AST en notación booleana tradicional con rayas superiores (overline)
+     * para negaciones (NOT, NAND, NOR, XNOR), ej. <span class="bool-bar">A · B</span>.
+     */
+    function renderASTToAlgebraicHTML(node, parentPrecedence = 0) {
+      if (!node) return '';
+      if (node.type === 'VAR') return node.name;
+
+      if (node.op === 'NOT') {
+        const inner = renderASTToAlgebraicHTML(node.left, 0);
+        return `<span class="bool-bar">${inner}</span>`;
+      }
+
+      const opSymbols = {
+        'AND': ' · ',
+        'NAND': ' · ',
+        'OR': ' + ',
+        'NOR': ' + ',
+        'XOR': ' ⊕ ',
+        'XNOR': ' ⊕ '
+      };
+
+      const isInvertedGate = ['NAND', 'NOR', 'XNOR'].includes(node.op);
+      const currPrec = PRECEDENCE[node.op] || 1;
+      const leftHTML = renderASTToAlgebraicHTML(node.left, isInvertedGate ? 0 : currPrec);
+      const rightHTML = renderASTToAlgebraicHTML(node.right, isInvertedGate ? 0 : currPrec);
+      const exprHTML = `${leftHTML}${opSymbols[node.op] || ` ${node.op} `}${rightHTML}`;
+
+      if (isInvertedGate) {
+        return `<span class="bool-bar">${exprHTML}</span>`;
+      }
+
+      if (currPrec < parentPrecedence) {
+        return `(${exprHTML})`;
+      }
+      return exprHTML;
+    }
+
+    /**
+     * Recolecta las sub-expresiones únicas en orden post-orden (de adentro hacia afuera)
+     * para mostrar columnas intermedias educativas en la tabla de verdad.
+     */
+    function collectSubExpressions(ast) {
+      const list = [];
+      const seen = new Set();
+
+      function traverse(node) {
+        if (!node || node.type === 'VAR') return;
+        if (node.left) traverse(node.left);
+        if (node.right) traverse(node.right);
+        if (!seen.has(node.label)) {
+          seen.add(node.label);
+          list.push(node);
+        }
+      }
+
+      traverse(ast);
+      return list;
+    }
+
+    /**
+     * Evalúa recursivamente un nodo del AST dado un diccionario de valores {A: 1, B: 0...}
+     */
+    function evaluateAST(node, env) {
+      if (node.type === 'VAR') {
+        return env[node.name] ? 1 : 0;
+      }
+      const a = evaluateAST(node.left, env);
+      if (node.op === 'NOT') return a ? 0 : 1;
+
+      const b = evaluateAST(node.right, env);
+      switch (node.op) {
+        case 'AND':  return (a && b) ? 1 : 0;
+        case 'OR':   return (a || b) ? 1 : 0;
+        case 'NAND': return !(a && b) ? 1 : 0;
+        case 'NOR':  return !(a || b) ? 1 : 0;
+        case 'XOR':  return (a !== b) ? 1 : 0;
+        case 'XNOR': return (a === b) ? 1 : 0;
+        default:     return 0;
+      }
+    }
+
+    // =========================================================================
+    // 3. CONTROLADORES DE INTERFAZ Y TABLA DE VERDAD
+    // =========================================================================
+    const exprInput = document.getElementById('expression-input');
+
+    // Evaluación automática al escribir con leve debounce
+    let debounceTimer;
+    exprInput.addEventListener('input', () => {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(evaluateUserExpression, 250);
+    });
+
+    function insertToken(token) {
+      const start = exprInput.selectionStart;
+      const end = exprInput.selectionEnd;
+      const current = exprInput.value;
+      exprInput.value = current.substring(0, start) + token + current.substring(end);
+      exprInput.focus();
+      const newCursor = start + token.length;
+      exprInput.setSelectionRange(newCursor, newCursor);
+      evaluateUserExpression();
+    }
+
+    /**
+     * Aplica la raya de negación superior a la selección actual (ej. A*B -> (A*B)̅)
+     * o al último operando escrito si no hay texto seleccionado.
+     */
+    function applyOverlineToSelection() {
+      const start = exprInput.selectionStart;
+      const end = exprInput.selectionEnd;
+      const val = exprInput.value;
+
+      if (start !== end) {
+        const selected = val.substring(start, end);
+        const wrapped = selected.length === 1 ? `${selected}\u0305` : `(${selected})\u0305`;
+        exprInput.value = val.substring(0, start) + wrapped + val.substring(end);
+        exprInput.focus();
+        const pos = start + wrapped.length;
+        exprInput.setSelectionRange(pos, pos);
+      } else if (start > 0 && /[A-Da-d)]/.test(val[start - 1])) {
+        exprInput.value = val.substring(0, start) + '\u0305' + val.substring(end);
+        exprInput.focus();
+        exprInput.setSelectionRange(start + 1, start + 1);
+      } else {
+        const template = '(A * B)\u0305';
+        exprInput.value = val.substring(0, start) + template + val.substring(end);
+        exprInput.focus();
+        exprInput.setSelectionRange(start + 1, start + 6);
+      }
+      evaluateUserExpression();
+    }
+
+    function clearExpression() {
+      exprInput.value = '';
+      exprInput.focus();
+    }
+
+    function loadPreset(val) {
+      if (!val) return;
+      exprInput.value = val;
+      document.getElementById('preset-select').value = '';
+      evaluateUserExpression();
+    }
+
+    function evaluateUserExpression() {
+      const rawExpr = exprInput.value;
+      const statusBox = document.getElementById('syntax-status');
+
+      try {
+        const parsed = parseExpressionToAST(rawExpr);
+        state.expression = rawExpr;
+        state.ast = parsed.ast;
+        state.variables = parsed.variables;
+        state.subExpressions = parsed.subExpressions;
+
+        // Actualizar banner de éxito
+        statusBox.className = 'rounded-xl p-3 text-xs border transition-all bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-300';
+        statusBox.innerHTML = `
+          <div class="flex items-start gap-2">
+            <span class="text-base leading-none">✅</span>
+            <div>
+              <p class="font-semibold">Expresión válida</p>
+              <p class="opacity-85 mt-0.5">Variables (${parsed.variables.length}): <span class="font-mono font-bold">${parsed.variables.join(', ')}</span></p>
+            </div>
+          </div>
+        `;
+
+        // Actualizar vista previa con rayas superiores
+        const previewEl = document.getElementById('algebraic-preview');
+        if (previewEl) {
+          previewEl.innerHTML = renderASTToAlgebraicHTML(parsed.ast);
+        }
+
+        renderInputSwitches();
+        renderTruthTable();
+        renderCircuitSVG();
+
+      } catch (err) {
+        // Mostrar error claro de sintaxis
+        statusBox.className = 'rounded-xl p-3 text-xs border transition-all bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800/60 text-rose-800 dark:text-rose-300';
+        statusBox.innerHTML = `
+          <div class="flex items-start gap-2">
+            <span class="text-base leading-none">⚠️</span>
+            <div>
+              <p class="font-semibold">Error de Sintaxis</p>
+              <p class="opacity-90 mt-0.5 leading-relaxed">${err.message}</p>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    function renderInputSwitches() {
+      const container = document.getElementById('input-switches-container');
+      container.innerHTML = '';
+
+      state.variables.forEach(v => {
+        const val = state.liveInputs[v] || 0;
+        const btn = document.createElement('button');
+        btn.onclick = () => toggleLiveInput(v);
+        btn.className = `flex items-center justify-between px-3 py-2 rounded-xl border font-mono text-sm font-bold transition-all ${
+          val === 1
+            ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-700 dark:text-emerald-300'
+            : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400'
+        }`;
+        btn.innerHTML = `
+          <span>Entrada ${v}</span>
+          <span class="px-2 py-0.5 rounded text-xs ${val === 1 ? 'bg-emerald-500 text-white' : 'bg-slate-300 dark:bg-slate-700 text-slate-700 dark:text-slate-300'}">${val}</span>
+        `;
+        container.appendChild(btn);
+      });
+    }
+
+    function toggleLiveInput(varName) {
+      state.liveInputs[varName] = state.liveInputs[varName] ? 0 : 1;
+      renderInputSwitches();
+      renderCircuitSVG();
+      highlightActiveTruthTableRow();
+    }
+
+    function resetCircuitInputs() {
+      ['A', 'B', 'C', 'D'].forEach(v => state.liveInputs[v] = 0);
+      renderInputSwitches();
+      renderCircuitSVG();
+      highlightActiveTruthTableRow();
+    }
+
+    /**
+     * Genera la tabla de verdad completa con 2^n filas y columnas intermedias paso a paso.
+     */
+    function renderTruthTable() {
+      const table = document.getElementById('truth-table');
+      const meta = document.getElementById('truth-table-meta');
+      const vars = state.variables;
+      const numVars = vars.length;
+      const totalRows = Math.pow(2, numVars);
+
+      // Sub-expresiones excluyendo la expresión final (que va al último)
+      const intermediateNodes = state.subExpressions.slice(0, -1);
+      const finalNode = state.ast;
+
+      meta.textContent = `${numVars} variable${numVars > 1 ? 's' : ''} • ${totalRows} combinaciones (2${toSuperscript(numVars)})`;
+
+      // Construir encabezado
+      let thead = `<thead class="bg-slate-100 dark:bg-slate-800/90 text-slate-600 dark:text-slate-300 sticky top-0 z-10 border-b border-slate-200 dark:border-slate-700"><tr>`;
+      vars.forEach(v => {
+        thead += `<th class="py-2.5 px-3 font-bold text-blue-600 dark:text-blue-400 border-r border-slate-200/70 dark:border-slate-700/70">${v}</th>`;
+      });
+      intermediateNodes.forEach(node => {
+        const algebraicHeader = renderASTToAlgebraicHTML(node);
+        thead += `<th class="py-2.5 px-2.5 font-semibold text-xs text-slate-600 dark:text-slate-300 border-r border-slate-200/70 dark:border-slate-700/70 whitespace-nowrap" title="${node.label}">${algebraicHeader}</th>`;
+      });
+      thead += `<th class="py-2.5 px-3 font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 whitespace-nowrap" title="${finalNode.label}">${renderASTToAlgebraicHTML(finalNode)}</th></tr></thead>`;
+
+      // Construir filas binarias
+      let tbody = `<tbody class="divide-y divide-slate-200/70 dark:divide-slate-800">`;
+      for (let r = 0; r < totalRows; r++) {
+        const env = {};
+        let rowKey = '';
+        vars.forEach((v, idx) => {
+          const bit = (r >> (numVars - 1 - idx)) & 1;
+          env[v] = bit;
+          rowKey += bit;
+        });
+
+        const finalVal = evaluateAST(finalNode, env);
+
+        tbody += `<tr data-row-key="${rowKey}" onclick="setInputsFromRow('${rowKey}')" class="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">`;
+        
+        // Celdas de variables de entrada
+        vars.forEach(v => {
+          const bit = env[v];
+          tbody += `<td class="py-2 px-3 border-r border-slate-200/60 dark:border-slate-800 ${bit ? 'font-bold text-slate-900 dark:text-white' : 'text-slate-400'}">${bit}</td>`;
+        });
+
+        // Celdas de pasos intermedios
+        intermediateNodes.forEach(node => {
+          const stepVal = evaluateAST(node, env);
+          tbody += `<td class="py-2 px-2.5 border-r border-slate-200/60 dark:border-slate-800 text-xs ${stepVal ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-slate-400'}">${stepVal}</td>`;
+        });
+
+        // Celda de resultado final resaltada
+        const resultBadge = finalVal === 1
+          ? `<span class="inline-block w-7 py-0.5 rounded-md bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-bold border border-emerald-500/30">1</span>`
+          : `<span class="inline-block w-7 py-0.5 rounded-md bg-rose-500/15 text-rose-700 dark:text-rose-400 font-semibold border border-rose-500/20">0</span>`;
+
+        tbody += `<td class="py-2 px-3 bg-indigo-50/30 dark:bg-indigo-950/20">${resultBadge}</td>`;
+        tbody += `</tr>`;
+      }
+      tbody += `</tbody>`;
+
+      table.innerHTML = thead + tbody;
+      highlightActiveTruthTableRow();
+    }
+
+    function setInputsFromRow(rowKey) {
+      state.variables.forEach((v, idx) => {
+        state.liveInputs[v] = parseInt(rowKey[idx], 10);
+      });
+      renderInputSwitches();
+      renderCircuitSVG();
+      highlightActiveTruthTableRow();
+    }
+
+    function highlightActiveTruthTableRow() {
+      const currentKey = state.variables.map(v => state.liveInputs[v] || 0).join('');
+      document.querySelectorAll('#truth-table tbody tr').forEach(tr => {
+        if (tr.dataset.rowKey === currentKey) {
+          tr.classList.add('ring-2', 'ring-inset', 'ring-blue-500', 'bg-blue-50/60', 'dark:bg-blue-900/30');
+        } else {
+          tr.classList.remove('ring-2', 'ring-inset', 'ring-blue-500', 'bg-blue-50/60', 'dark:bg-blue-900/30');
+        }
+      });
+    }
+
+    // =========================================================================
+    // 4. MOTOR DE RENDERIZADO DE CIRCUITO LÓGICO EN SVG DINÁMICO
+    // =========================================================================
+    function renderCircuitSVG() {
+      const svg = document.getElementById('circuit-svg');
+      if (!state.ast) return;
+
+      // 1. Calcular profundidad del AST para distribuir columnas
+      function getDepth(node) {
+        if (node.type === 'VAR') return 0;
+        const l = node.left ? getDepth(node.left) : 0;
+        const r = node.right ? getDepth(node.right) : 0;
+        return 1 + Math.max(l, r);
+      }
+
+      const maxDepth = getDepth(state.ast);
+      const colWidth = Math.max(125, Math.min(165, 520 / (maxDepth + 1)));
+      const inputX = 75;
+      const outputX = inputX + (maxDepth + 1) * colWidth;
+
+      // 2. Asignar coordenadas Y a las hojas (entradas) y calcular Y de compuertas
+      let leafCounter = 0;
+      const leafSpacing = 54;
+      const placedGates = [];
+      const wires = [];
+
+      function layoutNode(node) {
+        if (node.type === 'VAR') {
+          const y = 65 + leafCounter * leafSpacing;
+          leafCounter++;
+          const val = evaluateAST(node, state.liveInputs);
+          placedGates.push({
+            kind: 'INPUT',
+            name: node.name,
+            x: inputX,
+            y,
+            val
+          });
+          return { x: inputX + 26, y, val };
+        }
+
+        const leftPos = layoutNode(node.left);
+        const rightPos = node.right ? layoutNode(node.right) : null;
+
+        const depth = getDepth(node);
+        const gateX = inputX + depth * colWidth;
+        const gateY = rightPos ? (leftPos.y + rightPos.y) / 2 : leftPos.y;
+        const val = evaluateAST(node, state.liveInputs);
+
+        // Conectar cables desde hijos hacia los pines de entrada de esta compuerta
+        if (node.op === 'NOT') {
+          wires.push({ x1: leftPos.x, y1: leftPos.y, x2: gateX - 24, y2: gateY, val: leftPos.val });
+        } else {
+          wires.push({ x1: leftPos.x, y1: leftPos.y, x2: gateX - 26, y2: gateY - 11, val: leftPos.val });
+          wires.push({ x1: rightPos.x, y1: rightPos.y, x2: gateX - 26, y2: gateY + 11, val: rightPos.val });
+        }
+
+        placedGates.push({
+          kind: 'GATE',
+          op: node.op,
+          x: gateX,
+          y: gateY,
+          val
+        });
+
+        const outOffset = ['NOT', 'NAND', 'NOR', 'XNOR'].includes(node.op) ? 31 : 25;
+        return { x: gateX + outOffset, y: gateY, val };
+      }
+
+      const rootOut = layoutNode(state.ast);
+      const totalHeight = Math.max(320, 90 + leafCounter * leafSpacing);
+      const totalWidth = outputX + 95;
+
+      // Cable final hacia el LED de salida
+      wires.push({ x1: rootOut.x, y1: rootOut.y, x2: outputX, y2: rootOut.y, val: rootOut.val });
+
+      svg.setAttribute('viewBox', `0 0 ${totalWidth} ${totalHeight}`);
+
+      let svgContent = '';
+
+      // Dibujar cables ortogonales con estado lógico (verde = 1, gris = 0)
+      wires.forEach(w => {
+        const midX = w.x1 + (w.x2 - w.x1) * 0.5;
+        const pathData = `M ${w.x1} ${w.y1} L ${midX} ${w.y1} L ${midX} ${w.y2} L ${w.x2} ${w.y2}`;
+        const cssClass = w.val === 1 ? 'wire-active' : 'wire-inactive';
+        svgContent += `<path d="${pathData}" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="${cssClass}" />`;
+      });
+
+      // Dibujar compuertas e interruptores interactivos
+      placedGates.forEach(item => {
+        if (item.kind === 'INPUT') {
+          const isOn = item.val === 1;
+          const fill = isOn ? '#10b981' : '#334155';
+          const stroke = isOn ? '#059669' : '#64748b';
+          svgContent += `
+            <g class="cursor-pointer transition-transform hover:scale-105" onclick="toggleLiveInput('${item.name}')">
+              <rect x="${item.x - 26}" y="${item.y - 16}" width="52" height="32" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="2" />
+              <text x="${item.x}" y="${item.y + 5}" text-anchor="middle" fill="#ffffff" font-family="JetBrains Mono, monospace" font-weight="bold" font-size="13">${item.name}=${item.val}</text>
+            </g>
+          `;
+        } else {
+          svgContent += drawStandardLogicGate(item.op, item.x, item.y);
+        }
+      });
+
+      // Dibujar LED virtual de Salida
+      const ledClass = rootOut.val === 1 ? 'led-on' : 'led-off';
+      svgContent += `
+        <g transform="translate(${outputX + 22}, ${rootOut.y})">
+          <circle cx="0" cy="0" r="18" fill="#1e293b" stroke="#475569" stroke-width="2.5" />
+          <circle cx="0" cy="0" r="12" class="${ledClass}" />
+          <text x="0" y="-25" text-anchor="middle" fill="currentColor" font-family="Inter, sans-serif" font-weight="700" font-size="12">SALIDA</text>
+          <text x="0" y="34" text-anchor="middle" fill="currentColor" font-family="JetBrains Mono, monospace" font-weight="700" font-size="13">${rootOut.val}</text>
+        </g>
+      `;
+
+      svg.innerHTML = svgContent;
+      document.getElementById('circuit-output-readout').innerHTML = `Salida = <span class="${rootOut.val ? 'text-emerald-500' : 'text-rose-500'}">${rootOut.val}</span>`;
+    }
+
+    /**
+     * Genera la geometría SVG estándar IEEE/ANSI para cada tipo de compuerta lógica.
+     */
+    function drawStandardLogicGate(op, x, y) {
+      const stroke = '#3b82f6';
+      const fill = '#1e293b';
+      const hasBubble = ['NOT', 'NAND', 'NOR', 'XNOR'].includes(op);
+      const isXor = ['XOR', 'XNOR'].includes(op);
+      const isOrFamily = ['OR', 'NOR', 'XOR', 'XNOR'].includes(op);
+
+      let shape = `<g transform="translate(${x}, ${y})">`;
+
+      if (op === 'NOT') {
+        shape += `<polygon points="-22,-18 20,0 -22,18" fill="${fill}" stroke="${stroke}" stroke-width="2.5" stroke-linejoin="round" />`;
+        shape += `<circle cx="25" cy="0" r="5" fill="${fill}" stroke="${stroke}" stroke-width="2.5" />`;
+      } else if (!isOrFamily) {
+        // Familia AND / NAND
+        shape += `<path d="M -25,-22 L 0,-22 A 22,22 0 0,1 0,22 L -25,22 Z" fill="${fill}" stroke="${stroke}" stroke-width="2.5" stroke-linejoin="round" />`;
+        if (hasBubble) {
+          shape += `<circle cx="27" cy="0" r="5" fill="${fill}" stroke="${stroke}" stroke-width="2.5" />`;
+        }
+      } else {
+        // Familia OR / NOR / XOR / XNOR
+        shape += `<path d="M -26,-22 Q -14,0 -26,22 Q 4,22 24,0 Q 4,-22 -26,-22 Z" fill="${fill}" stroke="${stroke}" stroke-width="2.5" stroke-linejoin="round" />`;
+        if (isXor) {
+          shape += `<path d="M -32,-22 Q -20,0 -32,22" fill="none" stroke="${stroke}" stroke-width="2.5" stroke-linecap="round" />`;
+        }
+        if (hasBubble) {
+          shape += `<circle cx="29" cy="0" r="5" fill="${fill}" stroke="${stroke}" stroke-width="2.5" />`;
+        }
+      }
+
+      // Etiqueta discreta del tipo de compuerta debajo
+      shape += `<text x="0" y="34" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600">${op}</text>`;
+      shape += `</g>`;
+      return shape;
+    }
+
+    // =========================================================================
+    // 5. MÓDULO DE EJERCICIOS DE PRÁCTICA (QUIZ INTERACTIVO)
+    // =========================================================================
+    const QUIZ_BANK = {
+      2: [
+        '(A AND B) OR NOT A',
+        'NOT (A OR B)',
+        '(A XOR B) AND A',
+        'A NAND (NOT B)',
+        '(A NOR B) OR B',
+        'A XNOR B'
+      ],
+      3: [
+        '(A OR NOT B) AND C',
+        '(A AND B) XOR C',
+        'NOT (A OR B) AND C',
+        '(A XOR B) OR (B AND C)',
+        '(A NAND C) OR B',
+        '(A NOR B) XOR (NOT C)'
+      ]
+    };
+
+    function generateQuizExercise() {
+      const level = document.getElementById('quiz-difficulty').value;
+      const pool = QUIZ_BANK[level];
+      let chosen = pool[Math.floor(Math.random() * pool.length)];
+      if (chosen === state.quiz.expression && pool.length > 1) {
+        chosen = pool[(pool.indexOf(chosen) + 1) % pool.length];
+      }
+
+      const parsed = parseExpressionToAST(chosen);
+      const vars = parsed.variables;
+      const totalRows = Math.pow(2, vars.length);
+      const rows = [];
+
+      for (let r = 0; r < totalRows; r++) {
+        const env = {};
+        vars.forEach((v, idx) => {
+          env[v] = (r >> (vars.length - 1 - idx)) & 1;
+        });
+        rows.push({
+          env,
+          expected: evaluateAST(parsed.ast, env)
+        });
+      }
+
+      state.quiz = {
+        expression: chosen,
+        ast: parsed.ast,
+        variables: vars,
+        subExpressions: parsed.subExpressions,
+        rows,
+        userAnswers: new Array(totalRows).fill(null)
+      };
+
+      document.getElementById('quiz-expression-display').textContent = chosen;
+      document.getElementById('quiz-algebraic-display').innerHTML = `Notación con barra: <span class="font-bold text-slate-700 dark:text-slate-200">${renderASTToAlgebraicHTML(parsed.ast)}</span>`;
+      document.getElementById('quiz-score-banner').classList.add('hidden');
+      document.getElementById('quiz-explanation-box').classList.add('hidden');
+
+      renderQuizTable();
+    }
+
+    function renderQuizTable() {
+      const table = document.getElementById('quiz-table');
+      const { variables, rows, userAnswers } = state.quiz;
+
+      let html = `<thead class="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700"><tr>`;
+      variables.forEach(v => {
+        html += `<th class="py-3 px-4 font-bold text-blue-600 dark:text-blue-400 border-r border-slate-200 dark:border-slate-700">${v}</th>`;
+      });
+      html += `<th class="py-3 px-4 font-bold">Tu Respuesta (0 o 1)</th>`;
+      html += `<th class="py-3 px-4 font-bold text-xs text-slate-400">Estado</th></tr></thead><tbody class="divide-y divide-slate-200 dark:divide-slate-800">`;
+
+      rows.forEach((row, idx) => {
+        const ans = userAnswers[idx];
+        html += `<tr id="quiz-row-${idx}" class="transition-colors">`;
+        variables.forEach(v => {
+          html += `<td class="py-2.5 px-4 border-r border-slate-200 dark:border-slate-800 font-semibold">${row.env[v]}</td>`;
+        });
+        html += `
+          <td class="py-2 px-4">
+            <div class="inline-flex rounded-lg border border-slate-300 dark:border-slate-700 overflow-hidden">
+              <button onclick="setQuizAnswer(${idx}, 0)" class="px-4 py-1.5 font-bold transition-colors ${ans === 0 ? 'bg-slate-700 text-white' : 'bg-white dark:bg-slate-900 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}">0</button>
+              <button onclick="setQuizAnswer(${idx}, 1)" class="px-4 py-1.5 font-bold transition-colors ${ans === 1 ? 'bg-blue-600 text-white' : 'bg-white dark:bg-slate-900 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}">1</button>
+            </div>
+          </td>
+          <td id="quiz-feedback-${idx}" class="py-2.5 px-4 text-xs font-semibold text-slate-400">Pendiente</td>
+        </tr>`;
+      });
+
+      html += `</tbody>`;
+      table.innerHTML = html;
+    }
+
+    function setQuizAnswer(rowIdx, val) {
+      state.quiz.userAnswers[rowIdx] = val;
+      renderQuizTable();
+    }
+
+    function fillAllQuizInputs(val) {
+      state.quiz.userAnswers = state.quiz.userAnswers.map(() => val);
+      renderQuizTable();
+    }
+
+    function verifyQuizAnswers() {
+      const { rows, userAnswers, expression, subExpressions } = state.quiz;
+      if (userAnswers.includes(null)) {
+        showToast('⚠️ Completa todas las filas antes de verificar.');
+        return;
+      }
+
+      let correctCount = 0;
+      rows.forEach((row, idx) => {
+        const tr = document.getElementById(`quiz-row-${idx}`);
+        const fb = document.getElementById(`quiz-feedback-${idx}`);
+        const isCorrect = userAnswers[idx] === row.expected;
+
+        if (isCorrect) {
+          correctCount++;
+          tr.className = 'bg-emerald-500/15';
+          fb.innerHTML = `<span class="text-emerald-600 dark:text-emerald-400">✅ Correcto</span>`;
+        } else {
+          tr.className = 'bg-rose-500/15';
+          fb.innerHTML = `<span class="text-rose-600 dark:text-rose-400">❌ Era ${row.expected}</span>`;
+        }
+      });
+
+      const banner = document.getElementById('quiz-score-banner');
+      banner.classList.remove('hidden');
+      const pct = Math.round((correctCount / rows.length) * 100);
+      banner.className = `px-4 py-2.5 rounded-xl font-bold text-sm ${
+        pct === 100
+          ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30'
+          : 'bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30'
+      }`;
+      banner.textContent = `Puntuación: ${correctCount} / ${rows.length} (${pct}%)`;
+
+      // Generar explicación didáctica de la resolución
+      const expBox = document.getElementById('quiz-explanation-box');
+      const expContent = document.getElementById('quiz-explanation-content');
+      expBox.classList.remove('hidden');
+
+      const stepsText = subExpressions.map((n, i) => `<strong>Paso ${i + 1}:</strong> Evaluar <code>${n.label}</code>`).join(' → ');
+      const trueRows = rows
+        .filter(r => r.expected === 1)
+        .map(r => Object.entries(r.env).map(([k, v]) => `${k}=${v}`).join(', '));
+
+      expContent.innerHTML = `
+        <p>Para resolver <strong>${expression}</strong> se sigue la jerarquía de operadores: ${stepsText}.</p>
+        <p>La salida final es <strong>1 (Verdadero)</strong> únicamente en ${trueRows.length} de las ${rows.length} combinaciones: ${trueRows.length ? trueRows.map(t => `<span class="inline-block px-2 py-0.5 rounded bg-white dark:bg-slate-800 font-mono text-xs mx-0.5">${t}</span>`).join('') : 'ninguna (contradicción)'}.</p>
+      `;
+    }
+
+    function loadQuizIntoLab() {
+      exprInput.value = state.quiz.expression;
+      switchMode('lab');
+      evaluateUserExpression();
+    }
+
+    // =========================================================================
+    // 6. UTILIDADES DE NAVEGACIÓN, TEMA Y PORTAPAPELES
+    // =========================================================================
+    function switchMode(mode) {
+      const labView = document.getElementById('view-lab');
+      const quizView = document.getElementById('view-quiz');
+      const tabLab = document.getElementById('tab-lab');
+      const tabQuiz = document.getElementById('tab-quiz');
+
+      if (mode === 'lab') {
+        labView.classList.remove('hidden');
+        quizView.classList.add('hidden');
+        quizView.classList.remove('flex');
+        tabLab.className = 'px-4 py-1.5 rounded-lg text-sm font-semibold transition-all bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-sm';
+        tabQuiz.className = 'px-4 py-1.5 rounded-lg text-sm font-semibold transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white';
+      } else {
+        labView.classList.add('hidden');
+        quizView.classList.remove('hidden');
+        quizView.classList.add('flex');
+        tabQuiz.className = 'px-4 py-1.5 rounded-lg text-sm font-semibold transition-all bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-sm';
+        tabLab.className = 'px-4 py-1.5 rounded-lg text-sm font-semibold transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white';
+        if (!state.quiz.expression) generateQuizExercise();
+      }
+    }
+
+    function toggleTheme() {
+      document.documentElement.classList.toggle('dark');
+    }
+
+    function toggleHelpModal() {
+      document.getElementById('help-modal').classList.toggle('hidden');
+    }
+
+    function copyTruthTableCSV() {
+      const table = document.getElementById('truth-table');
+      const rows = Array.from(table.querySelectorAll('tr'));
+      const csv = rows.map(r => Array.from(r.querySelectorAll('th, td')).map(c => c.innerText.trim()).join(',')).join('\n');
+
+      const textarea = document.createElement('textarea');
+      textarea.value = csv;
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+      showToast('📋 Tabla de verdad copiada al portapapeles');
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.remove('translate-y-20', 'opacity-0');
+      setTimeout(() => {
+        toast.classList.add('translate-y-20', 'opacity-0');
+      }, 2600);
+    }
+
+    function toSuperscript(n) {
+      const map = { '1': '¹', '2': '²', '3': '³', '4': '⁴' };
+      return map[String(n)] || n;
+    }
+
+    // Inicialización al cargar la página
+    window.addEventListener('DOMContentLoaded', () => {
+      evaluateUserExpression();
+      generateQuizExercise();
+    });
+  </script>
+</body>
+</html>
